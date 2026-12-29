@@ -1,5 +1,5 @@
-/* BRIDGE Field Guide & Evidence Hub
-   Lightweight client-side navigation, live filtering, and zero-tracker mailto helper.
+/* BRIDGE Field Guide & Evidence Hub (V2)
+   Lightweight client-side navigation, faceted filtering, copy-template helper, and zero-tracker mailto helper.
    Zero cookies, zero analytics, zero login walls. */
 
 (function () {
@@ -16,29 +16,72 @@
     });
   }
 
-  // Live filter for Glossary and Running Reference Guide pages
+  // Faceted pill + live search filter (Glossary, References, Media & Reading)
   var searchInput = document.querySelector("[data-filter-input]");
   var countEl = document.querySelector("[data-filter-count]");
-  if (searchInput) {
-    var items = Array.prototype.slice.call(document.querySelectorAll("[data-filter-item]"));
-    var updateFilter = function () {
-      var q = searchInput.value.trim().toLowerCase();
+  var pills = Array.prototype.slice.call(document.querySelectorAll("[data-filter-pill]"));
+  var items = Array.prototype.slice.call(document.querySelectorAll("[data-filter-item]"));
+
+  if (items.length > 0 && (searchInput || pills.length > 0)) {
+    var activeCategory = "all";
+
+    var applyFilters = function () {
+      var q = searchInput ? searchInput.value.trim().toLowerCase() : "";
       var visible = 0;
+
       items.forEach(function (el) {
-        var text = el.textContent.toLowerCase();
-        var match = !q || text.indexOf(q) !== -1;
-        el.classList.toggle("is-hidden", !match);
-        if (match) visible += 1;
+        var cat = (el.getAttribute("data-category") || "all").toLowerCase();
+        var catMatch = activeCategory === "all" || cat === activeCategory;
+        var textMatch = !q || el.textContent.toLowerCase().indexOf(q) !== -1;
+        var show = catMatch && textMatch;
+        el.classList.toggle("is-hidden", !show);
+        if (show) visible += 1;
       });
+
       if (countEl) {
-        countEl.textContent = q
-          ? "Showing " + visible + " of " + items.length + " matching entries."
-          : "Showing all " + items.length + " entries.";
+        countEl.textContent =
+          q || activeCategory !== "all"
+            ? "Showing " + visible + " of " + items.length + " matching entries."
+            : "Showing all " + items.length + " entries.";
       }
     };
-    searchInput.addEventListener("input", updateFilter);
-    updateFilter();
+
+    if (searchInput) {
+      searchInput.addEventListener("input", applyFilters);
+    }
+
+    pills.forEach(function (pill) {
+      pill.addEventListener("click", function () {
+        activeCategory = (pill.getAttribute("data-filter-pill") || "all").toLowerCase();
+        pills.forEach(function (p) {
+          p.setAttribute("aria-pressed", String(p === pill));
+        });
+        applyFilters();
+      });
+    });
+
+    applyFilters();
   }
+
+  // Copy-to-clipboard buttons (e.g., Neutral EHR Chart Note template)
+  var copyBtns = document.querySelectorAll("[data-copy-target]");
+  copyBtns.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var targetId = btn.getAttribute("data-copy-target");
+      var target = document.getElementById(targetId);
+      if (!target) return;
+      var text = target.textContent.trim();
+      var origLabel = btn.textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          btn.textContent = "Copied to Clipboard";
+          setTimeout(function () {
+            btn.textContent = origLabel;
+          }, 2200);
+        });
+      }
+    });
+  });
 
   // Print button helper
   var printBtns = document.querySelectorAll("[data-print-page]");
